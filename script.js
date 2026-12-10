@@ -416,12 +416,14 @@
 
       if (LEADS_ENDPOINT) {
         try {
+          const honeypot = document.getElementById('fieldWebsite');
           const payload = new URLSearchParams({
             phone: data.phone.replace(/\D/g, ''),
             name: data.name,
             source: 'decatelia',
             page: data.source,
             offer: data.offer,
+            website: honeypot ? honeypot.value : '',
             comment: commentParts.join('\n')
           });
           await fetch(LEADS_ENDPOINT, {

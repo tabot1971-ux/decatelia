@@ -17,6 +17,7 @@
 
 const SHEET_NAME = 'Decatelia';
 const DUPLICATE_WINDOW_SECONDS = 120;
+const MAX_LEADS_PER_HOUR = 40;
 
 function doPost(e) {
   const lock = LockService.getScriptLock();
@@ -25,6 +26,12 @@ function doPost(e) {
     lock.waitLock(10000);
 
     const params = e.parameter || {};
+
+    // Honeypot: скрытое поле заполняют только боты.
+    if (String(params.website || '').trim()) {
+      return json({ ok: true });
+    }
+
     const phone = normalizePhone(params.phone);
     const source = String(params.source || 'site').slice(0, 40);
 
@@ -33,6 +40,14 @@ function doPost(e) {
     }
 
     const cache = CacheService.getScriptCache();
+
+    // Общий лимит заявок в час — защита от массового спама.
+    const hourKey = 'leads:' + Math.floor(Date.now() / 3600000);
+    const hourly = Number(cache.get(hourKey) || 0);
+    if (hourly >= MAX_LEADS_PER_HOUR) {
+      return json({ ok: false, error: 'limit' });
+    }
+
     const cacheKey = 'lead:' + phone + ':' + source;
     if (cache.get(cacheKey)) {
       return json({ ok: true, duplicate: true });
@@ -49,6 +64,7 @@ function doPost(e) {
     ]);
 
     cache.put(cacheKey, '1', DUPLICATE_WINDOW_SECONDS);
+    cache.put(hourKey, String(hourly + 1), 3600);
 
     return json({ ok: true });
   } catch (error) {
